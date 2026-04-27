@@ -1,0 +1,29 @@
+# Dependencies
+/vendor/
+/composer.phar
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs and runtime files
+*.log
+php_errors.log
+*.pid
+
+# IDE / Editor
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# PHPUnit cache
+.phpunit.result.cache
+
+# Postman local environments (optional)
+postman/*.postman_environment.json

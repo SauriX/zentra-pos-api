@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Logger;
 use App\Models\UserModel;
 
 final class AuthService
@@ -15,6 +16,10 @@ final class AuthService
         $user = UserModel::findByUsername($username);
 
         if ($user === null || !password_verify($password, $user['password'])) {
+            Logger::audit('auth.login.failed', [
+                'username' => $username,
+            ]);
+
             return ['success' => false, 'message' => 'Credenciales inválidas'];
         }
 
@@ -30,6 +35,11 @@ final class AuthService
             'username'    => $user['username'],
             'nombre'      => $user['nombre'],
             'permissions' => array_values($permissions),
+        ]);
+
+        Logger::audit('auth.login.success', [
+            'user_id' => (int) $user['id'],
+            'username' => (string) $user['username'],
         ]);
 
         return [

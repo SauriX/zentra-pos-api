@@ -7,6 +7,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Router;
+use App\Core\Logger;
 
 // CORS headers
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '*';
@@ -22,6 +23,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Global error handler
 set_exception_handler(static function (Throwable $e): never {
+	Logger::error('Unhandled exception', [
+		'class' => get_class($e),
+		'message' => $e->getMessage(),
+		'file' => $e->getFile(),
+		'line' => $e->getLine(),
+	]);
+
 	$config = require __DIR__ . '/../config/app.php';
 	if ($config['debug']) {
 		Response::serverError($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());

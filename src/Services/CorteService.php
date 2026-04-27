@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\Logger;
 use App\Models\CorteModel;
 use App\Models\GastoModel;
 use PDOException;
@@ -20,6 +21,12 @@ final class CorteService
         }
 
         $corteId = CorteModel::create($usuarioId, $fondoInicial);
+
+        Logger::audit('cortes.abrir', [
+            'corte_id' => $corteId,
+            'usuario_id' => $usuarioId,
+            'fondo_inicial' => $fondoInicial,
+        ]);
 
         return ['success' => true, 'corte_id' => $corteId];
     }
@@ -62,6 +69,12 @@ final class CorteService
         if (!$ok) {
             return ['success' => false, 'message' => 'No se pudo cerrar el corte'];
         }
+
+        Logger::audit('cortes.cerrar', [
+            'corte_id' => $corteId,
+            'efectivo_contado' => $efectivoContado,
+            'diferencia' => $diferencia,
+        ]);
 
         return [
             'success'    => true,

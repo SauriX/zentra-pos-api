@@ -10,6 +10,7 @@ use App\Core\Response;
 use App\Models\CategoriaModel;
 use App\Models\IngredienteModel;
 use App\Models\ProductoPaqueteModel;
+use App\Models\ProductoImagenModel;
 use App\Models\ProductoModel;
 use App\Models\RecetaModel;
 
@@ -361,6 +362,115 @@ final class ProductosController
             'producto' => ProductoModel::findById($id),
             'componentes' => ProductoPaqueteModel::byPaqueteId($id),
         ], 'Componentes de paquete actualizados');
+    }
+
+    public function getImagen(Request $request): void
+    {
+        AuthMiddleware::handle($request);
+
+        $id = (int) $request->param('id');
+        if (ProductoModel::findById($id) === null) {
+            Response::notFound('Producto no encontrado');
+        }
+
+        $imagen = ProductoImagenModel::findByProductoId($id);
+        if ($imagen === null) {
+            Response::notFound('El producto no tiene imagen');
+        }
+
+        $base64 = base64_encode((string) $imagen['data']);
+
+        Response::success([
+            'producto_id' => (int) $imagen['producto_id'],
+            'mime_type' => (string) $imagen['mime_type'],
+            'filename' => $imagen['filename'],
+            'size_bytes' => (int) $imagen['size_bytes'],
+            'image_base64' => $base64,
+            'data_uri' => 'data:' . $imagen['mime_type'] . ';base64,' . $base64,
+            'updated_at' => $imagen['updated_at'],
+        ]);
+    }
+
+    public function upsertImagen(Request $request): void
+    {
+        $claims = AuthMiddleware::handle($request);
+        AuthMiddleware::requirePermission($claims, 'productos.editar');
+
+        $id = (int) $request->param('id');
+        if (ProductoModel::findById($id) === null) {
+            Response::notFound('Producto no encontrado');
+        }
+
+        $raw = trim((string) $request->input('image_base64', ''));
+        if ($raw === '') {
+            Response::error('image_base64 es requerido', 422);
+        }
+
+        $mimeType = trim((string) $request->input('mime_type', ''));
+        if (str_starts_with($raw, 'data:')) {
+            $parts = explode(',', $raw, 2);
+            if (count($parts) !== 2) {
+                Response::error('Formato data URI inválido', 422);
+            }
+
+            $meta = $parts[0];
+            $raw = $parts[1];
+            if (preg_match('/^data:([^;]+);base64$/', $meta, $m) === 1) {
+                $mimeType = $mimeType !== '' ? $mimeType : $m[1];
+            }
+        }
+
+        if ($mimeType === '') {
+            Response::error('mime_type es requerido', 422);
+        }
+
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (!in_array($mimeType, $allowedMimes, true)) {
+            Response::error('mime_type no permitido. Use image/jpeg, image/png, image/webp o image/gif', 422);
+        }
+
+        $binary = base64_decode($raw, true);
+        if ($binary === false) {
+            Response::error('image_base64 inválido', 422);
+        }
+
+        $sizeBytes = strlen($binary);
+        $maxBytes = 2 * 1024 * 1024;
+        if ($sizeBytes > $maxBytes) {
+            Response::error('La imagen excede el límite de 2MB', 422);
+        }
+
+        $filenameInput = trim((string) $request->input('filename', ''));
+        $filename = $filenameInput !== '' ? $filenameInput : null;
+
+        ProductoImagenModel::upsert($id, $mimeType, $filename, $binary);
+
+        Response::success([
+            'producto_id' => $id,
+            'mime_type' => $mimeType,
+            'filename' => $filename,
+            'size_bytes' => $sizeBytes,
+            'has_imagen' => true,
+        ], 'Imagen de producto guardada');
+    }
+
+    public function deleteImagen(Request $request): void
+    {
+        $claims = AuthMiddleware::handle($request);
+        AuthMiddleware::requirePermission($claims, 'productos.editar');
+
+        $id = (int) $request->param('id');
+        if (ProductoModel::findById($id) === null) {
+            Response::notFound('Producto no encontrado');
+        }
+
+        $imagen = ProductoImagenModel::findByProductoId($id);
+        if ($imagen === null) {
+            Response::notFound('El producto no tiene imagen');
+        }
+
+        ProductoImagenModel::deleteByProductoId($id);
+        Response::success(['producto_id' => $id, 'has_imagen' => false], 'Imagen eliminada');
     }
 
     private function normalizeIngredientesPayload(int $productoId, mixed $ingredientes): array

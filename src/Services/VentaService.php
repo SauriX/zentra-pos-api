@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\Logger;
 use App\Models\ClienteDireccionModel;
 use App\Models\MesaModel;
 use App\Models\VentaModel;
@@ -257,6 +258,13 @@ final class VentaService
 
             $db->commit();
 
+            Logger::audit('ventas.crear', [
+                'venta_id' => $ventaId,
+                'usuario_id' => $usuarioId,
+                'origen' => $origen,
+                'items_count' => count($items),
+            ]);
+
             return ['success' => true, 'venta_id' => $ventaId];
         } catch (PDOException $e) {
             $db->rollBack();
@@ -384,6 +392,14 @@ final class VentaService
                 $cambio = round($montoRecibido - $monto, 2);
             }
 
+            Logger::audit('ventas.pago.registrado', [
+                'venta_id' => $ventaId,
+                'pago_id' => $pagoId,
+                'tipo' => $tipo,
+                'monto' => $monto,
+                'saldo' => round($ventaTotal - $nuevoPagado, 2),
+            ]);
+
             return [
                 'success' => true,
                 'pago_id' => $pagoId,
@@ -428,6 +444,13 @@ final class VentaService
             }
 
             $db->commit();
+
+            Logger::audit('ventas.cancelada', [
+                'venta_id' => $ventaId,
+                'usuario_id' => $usuarioId,
+                'motivo' => $motivo,
+            ]);
+
             return ['success' => true];
         } catch (PDOException $e) {
             $db->rollBack();

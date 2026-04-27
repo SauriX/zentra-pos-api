@@ -11,7 +11,8 @@ final class ProductoModel
     public static function all(?bool $activo = null): array
     {
         $db  = Database::getInstance();
-        $sql = 'SELECT p.*, c.nombre AS categoria_nombre
+        $sql = 'SELECT p.*, c.nombre AS categoria_nombre,
+                   EXISTS(SELECT 1 FROM producto_imagenes pi WHERE pi.producto_id = p.id) AS has_imagen
                 FROM productos p
                 JOIN categorias c ON c.id = p.categoria_id';
         $params = [];
@@ -31,7 +32,8 @@ final class ProductoModel
     {
         $db   = Database::getInstance();
         $stmt = $db->prepare(
-            'SELECT p.*, c.nombre AS categoria_nombre
+                'SELECT p.*, c.nombre AS categoria_nombre,
+                    EXISTS(SELECT 1 FROM producto_imagenes pi WHERE pi.producto_id = p.id) AS has_imagen
              FROM productos p
              JOIN categorias c ON c.id = p.categoria_id
              WHERE p.id = ?'

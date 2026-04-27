@@ -397,6 +397,20 @@ CREATE TABLE IF NOT EXISTS `producto_paquetes` (
     CHECK (`cantidad` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `producto_imagenes` (
+  `producto_id` bigint unsigned NOT NULL,
+  `mime_type` varchar(50) NOT NULL,
+  `filename` varchar(255) DEFAULT NULL,
+  `size_bytes` int unsigned NOT NULL,
+  `data` longblob NOT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`producto_id`),
+  CONSTRAINT `fk_producto_imagenes_producto`
+    FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- Users, roles and permissions
 -- ============================================================

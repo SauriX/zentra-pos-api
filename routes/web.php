@@ -42,6 +42,9 @@ $router->addRoute('DELETE', '/productos/{id}',         [ProductosController::cla
 $router->addRoute('PATCH',  '/productos/{id}/toggle',  [ProductosController::class, 'toggle']);
 $router->addRoute('GET',    '/productos/{id}/componentes', [ProductosController::class, 'getPaqueteComponentes']);
 $router->addRoute('PUT',    '/productos/{id}/componentes', [ProductosController::class, 'syncPaqueteComponentes']);
+$router->addRoute('GET',    '/productos/{id}/imagen', [ProductosController::class, 'getImagen']);
+$router->addRoute('PUT',    '/productos/{id}/imagen', [ProductosController::class, 'upsertImagen']);
+$router->addRoute('DELETE', '/productos/{id}/imagen', [ProductosController::class, 'deleteImagen']);
 
 // Clientes
 $router->addRoute('GET',   '/clientes',               [ClientesController::class, 'index']);

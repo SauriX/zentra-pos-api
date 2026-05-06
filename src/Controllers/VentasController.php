@@ -185,4 +185,55 @@ final class VentasController
         }
         Response::success(VentaModel::findById($id), 'Venta cancelada');
     }
+
+    public function cambiarMesa(Request $request): void
+    {
+        $claims = AuthMiddleware::handle($request);
+        AuthMiddleware::requirePermission($claims, 'ventas.mesa.cambiar');
+
+        $id = (int) $request->param('id');
+        $mesaCodigo = strtoupper(trim((string) $request->input('mesa_codigo', '')));
+
+        if ($mesaCodigo === '') {
+            Response::error('mesa_codigo es requerido', 422);
+        }
+
+        $result = (new VentaService())->cambiarMesa($id, $mesaCodigo, (int) $claims->sub);
+        if (!$result['success']) {
+            Response::error($result['message'], 422);
+        }
+
+        $venta = VentaModel::findById($id);
+        $venta['detalle'] = VentaModel::getDetalle($id);
+        Response::success($venta, 'Mesa cambiada');
+    }
+
+    public function reabrirMesa(Request $request): void
+    {
+        $claims = AuthMiddleware::handle($request);
+        AuthMiddleware::requirePermission($claims, 'ventas.mesa.reabrir');
+
+        $id = (int) $request->param('id');
+        $motivo = trim((string) $request->input('motivo', ''));
+        $mesaCodigo = $request->input('mesa_codigo') !== null
+            ? strtoupper(trim((string) $request->input('mesa_codigo')))
+            : null;
+
+        if ($motivo === '') {
+            Response::error('motivo es requerido', 422);
+        }
+
+        if (strlen($motivo) > 255) {
+            Response::error('motivo excede longitud maxima de 255', 422);
+        }
+
+        $result = (new VentaService())->reabrirMesa($id, (int) $claims->sub, $motivo, $mesaCodigo);
+        if (!$result['success']) {
+            Response::error($result['message'], 422);
+        }
+
+        $venta = VentaModel::findById($id);
+        $venta['detalle'] = VentaModel::getDetalle($id);
+        Response::success($venta, 'Venta reabierta en mesa');
+    }
 }

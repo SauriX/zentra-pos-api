@@ -458,6 +458,136 @@ final class VentaService
         }
     }
 
+    public function cambiarMesa(int $ventaId, string $nuevaMesaCodigo, int $usuarioId): array
+    {
+        $venta = VentaModel::findById($ventaId);
+        if ($venta === null) {
+            return ['success' => false, 'message' => 'Venta no encontrada'];
+        }
+
+        if (($venta['origen'] ?? 'barra') !== 'mesa') {
+            return ['success' => false, 'message' => 'Solo aplica para ventas de mesa'];
+        }
+
+        if (($venta['estado'] ?? 'abierta') !== 'abierta') {
+            return ['success' => false, 'message' => 'Solo se puede cambiar mesa en ventas abiertas'];
+        }
+
+        $mesaActual = strtoupper((string) ($venta['mesa_codigo'] ?? ''));
+        $nuevaMesaCodigo = strtoupper(trim($nuevaMesaCodigo));
+
+        if ($nuevaMesaCodigo === '' || $nuevaMesaCodigo === 'BARRA') {
+            return ['success' => false, 'message' => 'mesa_codigo destino inválido'];
+        }
+
+        if ($mesaActual === $nuevaMesaCodigo) {
+            return ['success' => false, 'message' => 'La venta ya está en esa mesa'];
+        }
+
+        $mesaDestino = MesaModel::findByCodigo($nuevaMesaCodigo);
+        if ($mesaDestino === null || (int) ($mesaDestino['activo'] ?? 0) !== 1) {
+            return ['success' => false, 'message' => 'Mesa destino no encontrada o inactiva'];
+        }
+
+        if (($mesaDestino['estado'] ?? 'cerrada') === 'abierta' || (int) ($mesaDestino['venta_abierta_id'] ?? 0) > 0) {
+            return ['success' => false, 'message' => 'Mesa destino ocupada'];
+        }
+
+        $db = Database::getInstance();
+        $db->beginTransaction();
+
+        try {
+            MesaModel::cerrarPorCodigo($mesaActual);
+
+            if (!MesaModel::abrirPorCodigo($nuevaMesaCodigo, $ventaId)) {
+                $db->rollBack();
+                return ['success' => false, 'message' => 'No se pudo abrir la mesa destino'];
+            }
+
+            VentaModel::updateMesaCodigo($ventaId, $nuevaMesaCodigo);
+            $db->commit();
+
+            Logger::audit('ventas.mesa.cambiada', [
+                'venta_id' => $ventaId,
+                'usuario_id' => $usuarioId,
+                'mesa_origen' => $mesaActual,
+                'mesa_destino' => $nuevaMesaCodigo,
+            ]);
+
+            return ['success' => true, 'mesa_codigo' => $nuevaMesaCodigo];
+        } catch (PDOException $e) {
+            $db->rollBack();
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    public function reabrirMesa(int $ventaId, int $usuarioId, string $motivo, ?string $mesaCodigoDestino = null): array
+    {
+        $venta = VentaModel::findById($ventaId);
+        if ($venta === null) {
+            return ['success' => false, 'message' => 'Venta no encontrada'];
+        }
+
+        if (($venta['origen'] ?? 'barra') !== 'mesa') {
+            return ['success' => false, 'message' => 'Solo aplica para ventas de mesa'];
+        }
+
+        if (($venta['estado'] ?? 'abierta') !== 'pagada') {
+            return ['success' => false, 'message' => 'Solo se pueden reabrir ventas pagadas'];
+        }
+
+        $mesaActual = strtoupper((string) ($venta['mesa_codigo'] ?? ''));
+        $mesaDestinoCodigo = strtoupper(trim((string) ($mesaCodigoDestino ?? $mesaActual)));
+
+        if ($mesaDestinoCodigo === '' || $mesaDestinoCodigo === 'BARRA') {
+            return ['success' => false, 'message' => 'mesa_codigo destino inválido'];
+        }
+
+        $mesaDestino = MesaModel::findByCodigo($mesaDestinoCodigo);
+        if ($mesaDestino === null || (int) ($mesaDestino['activo'] ?? 0) !== 1) {
+            return ['success' => false, 'message' => 'Mesa destino no encontrada o inactiva'];
+        }
+
+        if (($mesaDestino['estado'] ?? 'cerrada') === 'abierta' || (int) ($mesaDestino['venta_abierta_id'] ?? 0) > 0) {
+            return ['success' => false, 'message' => 'Mesa destino ocupada'];
+        }
+
+        $db = Database::getInstance();
+        $db->beginTransaction();
+
+        try {
+            if (!VentaModel::reabrir($ventaId)) {
+                $db->rollBack();
+                return ['success' => false, 'message' => 'No se pudo reabrir la venta'];
+            }
+
+            if ($mesaActual !== '' && $mesaActual !== $mesaDestinoCodigo) {
+                MesaModel::cerrarPorCodigo($mesaActual);
+            }
+
+            if (!MesaModel::abrirPorCodigo($mesaDestinoCodigo, $ventaId)) {
+                $db->rollBack();
+                return ['success' => false, 'message' => 'No se pudo abrir la mesa destino'];
+            }
+
+            VentaModel::updateMesaCodigo($ventaId, $mesaDestinoCodigo);
+            $db->commit();
+
+            Logger::audit('ventas.mesa.reabierta', [
+                'venta_id' => $ventaId,
+                'usuario_id' => $usuarioId,
+                'motivo' => $motivo,
+                'mesa_origen' => $mesaActual,
+                'mesa_destino' => $mesaDestinoCodigo,
+            ]);
+
+            return ['success' => true, 'mesa_codigo' => $mesaDestinoCodigo];
+        } catch (PDOException $e) {
+            $db->rollBack();
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     private function aplicarAjustesIngredientes(int $detalleId, int $productoId, array $ajustesIngredientes): array
     {
         if ($ajustesIngredientes === []) {

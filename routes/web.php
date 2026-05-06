@@ -20,6 +20,7 @@ use App\Controllers\DireccionesController;
 use App\Controllers\ImpresionController;
 use App\Controllers\ComandasController;
 use App\Controllers\PromocionesController;
+use App\Controllers\InventarioOperacionesController;
 
 /** @var \App\Core\Router $router */
 
@@ -72,6 +73,8 @@ $router->addRoute('POST',   '/ventas',                          [VentasControlle
 $router->addRoute('POST',   '/ventas/{id}/detalle',             [VentasController::class, 'addDetalle']);
 $router->addRoute('DELETE', '/ventas/{id}/detalle/{detalleId}', [VentasController::class, 'removeDetalle']);
 $router->addRoute('PATCH',  '/ventas/{id}/cancelar',            [VentasController::class, 'cancelar']);
+$router->addRoute('PATCH',  '/ventas/{id}/mesa',                [VentasController::class, 'cambiarMesa']);
+$router->addRoute('PATCH',  '/ventas/{id}/reabrir',             [VentasController::class, 'reabrirMesa']);
 
 // Pagos
 $router->addRoute('GET',  '/ventas/{id}/pagos', [PagosController::class, 'index']);
@@ -137,6 +140,14 @@ $router->addRoute('PUT',   '/ingredientes/{id}',                     [Ingredient
 $router->addRoute('PATCH', '/ingredientes/{id}/toggle',              [IngredientesController::class, 'toggle']);
 $router->addRoute('GET',   '/ingredientes/{id}/movimientos',         [IngredientesController::class, 'movimientos']);
 $router->addRoute('POST',  '/ingredientes/{id}/movimientos',         [IngredientesController::class, 'registrarMovimiento']);
+
+// Dotaciones y mermas sobre inventario de ingredientes
+$router->addRoute('GET',    '/inventario/dotaciones',                [InventarioOperacionesController::class, 'dotaciones']);
+$router->addRoute('POST',   '/inventario/dotaciones',                [InventarioOperacionesController::class, 'crearDotacion']);
+$router->addRoute('DELETE', '/inventario/dotaciones/{id}',           [InventarioOperacionesController::class, 'eliminarDotacion']);
+$router->addRoute('GET',    '/inventario/mermas',                    [InventarioOperacionesController::class, 'mermas']);
+$router->addRoute('POST',   '/inventario/mermas',                    [InventarioOperacionesController::class, 'crearMerma']);
+$router->addRoute('DELETE', '/inventario/mermas/{id}',               [InventarioOperacionesController::class, 'eliminarMerma']);
 
 // Recetas por producto
 $router->addRoute('GET',  '/productos/{id}/ingredientes',            [RecetasController::class, 'showByProducto']);

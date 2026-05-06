@@ -27,3 +27,6 @@ Thumbs.db
 
 # Postman local environments (optional)
 postman/*.postman_environment.json
+
+# Legacy system (not part of this API)
+pv-kgb/

@@ -1319,6 +1319,106 @@ SELECT
 FROM ingredientes i;
 
 -- ============================================================
+-- Inventory operations: dotaciones and mermas
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS `inventario_dotaciones` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `usuario_id` bigint unsigned NOT NULL,
+  `observaciones` varchar(255) DEFAULT NULL,
+  `estado` enum('activa', 'eliminada') NOT NULL DEFAULT 'activa',
+  `eliminado_por` bigint unsigned DEFAULT NULL,
+  `eliminado_motivo` varchar(255) DEFAULT NULL,
+  `eliminado_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventario_dotaciones_usuario_id` (`usuario_id`),
+  KEY `idx_inventario_dotaciones_estado` (`estado`),
+  KEY `idx_inventario_dotaciones_eliminado_por` (`eliminado_por`),
+  CONSTRAINT `fk_inventario_dotaciones_usuario`
+    FOREIGN KEY (`usuario_id`) REFERENCES `users` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT `fk_inventario_dotaciones_eliminado_por`
+    FOREIGN KEY (`eliminado_por`) REFERENCES `users` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `inventario_dotaciones_detalle` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `dotacion_id` bigint unsigned NOT NULL,
+  `ingrediente_id` bigint unsigned NOT NULL,
+  `cantidad_capturada` decimal(14,3) NOT NULL,
+  `cantidad_base` decimal(14,3) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventario_dotaciones_detalle_dotacion_id` (`dotacion_id`),
+  KEY `idx_inventario_dotaciones_detalle_ingrediente_id` (`ingrediente_id`),
+  CONSTRAINT `fk_inventario_dotaciones_detalle_dotacion`
+    FOREIGN KEY (`dotacion_id`) REFERENCES `inventario_dotaciones` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_inventario_dotaciones_detalle_ingrediente`
+    FOREIGN KEY (`ingrediente_id`) REFERENCES `ingredientes` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT `chk_inventario_dotaciones_detalle_cantidad_capturada`
+    CHECK (`cantidad_capturada` > 0),
+  CONSTRAINT `chk_inventario_dotaciones_detalle_cantidad_base`
+    CHECK (`cantidad_base` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `inventario_mermas` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `usuario_id` bigint unsigned NOT NULL,
+  `observaciones` varchar(255) DEFAULT NULL,
+  `estado` enum('activa', 'eliminada') NOT NULL DEFAULT 'activa',
+  `eliminado_por` bigint unsigned DEFAULT NULL,
+  `eliminado_motivo` varchar(255) DEFAULT NULL,
+  `eliminado_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventario_mermas_usuario_id` (`usuario_id`),
+  KEY `idx_inventario_mermas_estado` (`estado`),
+  KEY `idx_inventario_mermas_eliminado_por` (`eliminado_por`),
+  CONSTRAINT `fk_inventario_mermas_usuario`
+    FOREIGN KEY (`usuario_id`) REFERENCES `users` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT `fk_inventario_mermas_eliminado_por`
+    FOREIGN KEY (`eliminado_por`) REFERENCES `users` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `inventario_mermas_detalle` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `merma_id` bigint unsigned NOT NULL,
+  `ingrediente_id` bigint unsigned NOT NULL,
+  `cantidad_capturada` decimal(14,3) NOT NULL,
+  `cantidad_base` decimal(14,3) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventario_mermas_detalle_merma_id` (`merma_id`),
+  KEY `idx_inventario_mermas_detalle_ingrediente_id` (`ingrediente_id`),
+  CONSTRAINT `fk_inventario_mermas_detalle_merma`
+    FOREIGN KEY (`merma_id`) REFERENCES `inventario_mermas` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_inventario_mermas_detalle_ingrediente`
+    FOREIGN KEY (`ingrediente_id`) REFERENCES `ingredientes` (`id`)
+    ON UPDATE CASCADE
+    ON DELETE RESTRICT,
+  CONSTRAINT `chk_inventario_mermas_detalle_cantidad_capturada`
+    CHECK (`cantidad_capturada` > 0),
+  CONSTRAINT `chk_inventario_mermas_detalle_cantidad_base`
+    CHECK (`cantidad_base` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
 -- Optional seed data
 -- ============================================================
 
@@ -1332,10 +1432,18 @@ INSERT INTO `permissions` (`key`, `descripcion`) VALUES
   ('ventas.crear', 'Crear ventas'),
   ('ventas.cobrar', 'Cobrar ventas'),
   ('ventas.cancelar', 'Cancelar ventas'),
+  ('ventas.mesa.cambiar', 'Cambiar venta a otra mesa'),
+  ('ventas.mesa.reabrir', 'Reabrir venta pagada en mesa'),
   ('productos.ver', 'Ver productos'),
   ('productos.editar', 'Editar productos'),
   ('inventario.ver', 'Ver inventario de ingredientes'),
   ('inventario.movimientos', 'Registrar movimientos de inventario'),
+  ('inventario.dotaciones.ver', 'Ver dotaciones de inventario'),
+  ('inventario.dotaciones.crear', 'Registrar dotaciones de inventario'),
+  ('inventario.dotaciones.eliminar', 'Eliminar dotaciones de inventario'),
+  ('inventario.mermas.ver', 'Ver mermas de inventario'),
+  ('inventario.mermas.crear', 'Registrar mermas de inventario'),
+  ('inventario.mermas.eliminar', 'Eliminar mermas de inventario'),
   ('cortes.abrir', 'Abrir corte de caja'),
   ('cortes.cerrar', 'Cerrar corte de caja'),
   ('reportes.ver', 'Ver reportes'),
@@ -1364,10 +1472,16 @@ JOIN permissions p ON p.`key` IN (
   'ventas.crear',
   'ventas.cobrar',
   'ventas.cancelar',
+  'ventas.mesa.cambiar',
+  'ventas.mesa.reabrir',
   'productos.ver',
   'productos.editar',
   'inventario.ver',
   'inventario.movimientos',
+  'inventario.dotaciones.ver',
+  'inventario.dotaciones.crear',
+  'inventario.mermas.ver',
+  'inventario.mermas.crear',
   'cortes.abrir',
   'cortes.cerrar',
   'reportes.ver',

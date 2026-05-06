@@ -268,6 +268,21 @@ final class VentaModel
         return $stmt->execute([$origen, $mesaCodigo, $direccionEntregaId, $observaciones, $id]);
     }
 
+    public static function updateMesaCodigo(int $id, string $mesaCodigo): bool
+    {
+        $db = Database::getInstance();
+        $stmt = $db->prepare('UPDATE ventas SET mesa_codigo = ? WHERE id = ?');
+        return $stmt->execute([$mesaCodigo, $id]);
+    }
+
+    public static function reabrir(int $id): bool
+    {
+        $db = Database::getInstance();
+        $stmt = $db->prepare('UPDATE ventas SET estado = "abierta" WHERE id = ? AND estado = "pagada"');
+        $stmt->execute([$id]);
+        return $stmt->rowCount() > 0;
+    }
+
     public static function getDetalleComanda(int $ventaId): array
     {
         $db = Database::getInstance();
